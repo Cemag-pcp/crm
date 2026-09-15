@@ -52,7 +52,21 @@
       "Bash(node --check static/js/create_quote.js)",
       "Bash(curl -s -o /dev/null -D - -H \"Accept-Encoding: gzip\" http://127.0.0.1:8000/json/precos/)",
       "Bash(curl -s -D - -o /tmp/precos.out -H \"Accept-Encoding: gzip\" http://127.0.0.1:8000/json/precos/)",
-      "Bash(curl -s http://127.0.0.1:8000/static/js/create_quote.js -o /tmp/served_cq.js)"
+      "Bash(curl -s http://127.0.0.1:8000/static/js/create_quote.js -o /tmp/served_cq.js)",
+      "Bash(node --check static/js/home.js)",
+      "Bash(echo \"---exit:$?\")",
+      "Bash(cat /tmp/deal_response.json)",
+      "Bash(cat /tmp/r2.json)",
+      "Bash(true)",
+      "Bash(echo \"== unencoded \\(like backend does\\) ==\")",
+      "Bash(python3 -c ' *)",
+      "Bash(python3 -m py_compile sales/views.py)",
+      "Bash(python routines/pipeline.py)",
+      "Bash(PYTHONIOENCODING=utf-8 python routines/pipeline.py)",
+      "Bash(python3 -m py_compile routines/sync_produtos/sync_produtos.py)",
+      "Bash(grep -i \"^\\\\.env$\")",
+      "Bash(python3 -c \"import json; json.load\\(open\\('.claude/settings.local.json'\\)\\); print\\('JSON válido'\\)\")",
+      "Bash(git add *)"
     ]
   }
 }

@@ -286,7 +286,7 @@
               ${botaoAceiteHTML}
               <a class="btn btn-sm btn-outline-light" href="${linkPDF}" target="_blank">PDF</a>
               <button class="btn btn-sm btn-outline-success btn-resend-whatsapp" data-deal-id="${dealId}">Reenviar WhatsApp</button>
-              ${showReview ? `<button class="btn btn-sm btn-outline-warning btn-review" data-quote-id="${deal.Id || deal.QuoteId || dealId}" data-company-id="${companyId || ""}" data-contact-id="${contactId || ""}" data-contact-name="${personName || contactName}" data-company-name="${contactName}">Revisar</button>` : ""}
+              ${showReview ? `<button class="btn btn-sm btn-outline-secondary btn-review" aria-disabled="true">Revisar</button>` : ""}
               ${showLose ? `<button class="btn btn-sm btn-outline-danger btn-lose" data-deal-id="${dealId}">Perder</button>` : ""}
               ${showMirror ? `<button class="btn btn-sm btn-outline-info text-light btn-mirror" data-deal-id="${dealId}">Espelho</button>` : ""}
               <button class="btn btn-sm btn-success btn-win ${showWin ? "" : "d-none"}" data-deal-id="${dealId}" data-client-name="${contactName}" data-contact-name="${personName || 'N/A'}" data-amount="${amount.toLocaleString("pt-BR")}">Ganhar</button>
@@ -453,26 +453,10 @@
   elements.cards.addEventListener("click", (e) => {
     const reviewBtn = e.target.closest(".btn-review");
     if (reviewBtn) {
-      const quoteId = reviewBtn.dataset.quoteId;
-      const companyId = reviewBtn.dataset.companyId;
-      const companyName = reviewBtn.dataset.companyName;
-      const contactId = reviewBtn.dataset.contactId;
-      const contactName = reviewBtn.dataset.contactName;
-      const paymentId = reviewBtn.dataset.paymentId;
-
-      if (!quoteId) {
-        showToast("Proposta sem ID para revisão.", "warning");
-        return;
+      const modalEl = document.getElementById("contactCommercialModal");
+      if (modalEl && window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
       }
-      const payload = {
-        quoteId,
-        companyId,
-        contactId,
-        contactName,
-        companyName,
-      };
-      localStorage.setItem("quoteReview", JSON.stringify(payload));
-      window.location.href = "/quotes/create/?revision=1&quoteId=" + quoteId;
       return;
     }
 

@@ -39,6 +39,7 @@ def sync_produtos_innovaro(verbose=True):
         "atualizados": 0,
         "erros": 0,
         "total_api": 0,
+        "desativados": 0,
     }
 
     def simplificar_modelo(valor: str) -> str:
@@ -70,6 +71,8 @@ def sync_produtos_innovaro(verbose=True):
             print(f"[{datetime.now().strftime('%H:%M:%S')}] Total de produtos na API: {stats['total_api']}")
             print(f"[{datetime.now().strftime('%H:%M:%S')}] Processando produtos...")
 
+        chaves_api = set()
+
         for idx, produto in enumerate(produtos, 1):
             try:
                 codigo = (produto.get("codigo") or "").strip()
@@ -80,6 +83,8 @@ def sync_produtos_innovaro(verbose=True):
                         print(f"  ⚠️  Produto sem código ou chave: {produto}")
                     stats["erros"] += 1
                     continue
+
+                chaves_api.add(chave)
 
                 mola_freio = (produto.get("molaFreio") or "").strip()
                 mola = mola_freio[0] if len(mola_freio) >= 1 else ""
@@ -109,8 +114,8 @@ def sync_produtos_innovaro(verbose=True):
                 }
 
                 _, created = ProdutoInnovaro.objects.update_or_create(
-                    codigo=codigo,
-                    defaults={"chave": chave, **produto_data}
+                    chave=chave,
+                    defaults={"codigo": codigo, **produto_data}
                 )
 
                 if created:
@@ -126,6 +131,13 @@ def sync_produtos_innovaro(verbose=True):
                 if verbose:
                     print(f"  ❌ Erro ao processar produto {produto.get('codigo', 'UNKNOWN')}: {e}")
 
+        # Produtos que estavam ativos no CRM mas sumiram da API (descontinuados na Innovaro)
+        desativados_qs = ProdutoInnovaro.objects.filter(crm=True).exclude(chave__in=chaves_api)
+        stats["desativados"] = desativados_qs.update(crm=False)
+
+        if verbose and stats["desativados"]:
+            print(f"  🚫 {stats['desativados']} produto(s) desativado(s) (sumiram da API Innovaro)")
+
         if verbose:
             print(f"\n{'='*60}")
             print(f"[{datetime.now().strftime('%H:%M:%S')}] Sincronização concluída!")
@@ -133,6 +145,7 @@ def sync_produtos_innovaro(verbose=True):
             print(f"  📊 Total na API: {stats['total_api']}")
             print(f"  ✅ Criados: {stats['criados']}")
             print(f"  🔄 Atualizados: {stats['atualizados']}")
+            print(f"  🚫 Desativados: {stats['desativados']}")
             print(f"  ❌ Erros: {stats['erros']}")
             print(f"{'='*60}\n")
 

@@ -38,13 +38,15 @@ stats = sync_produtos_innovaro(verbose=True)
 
 1. Consulta a API: `https://cemag.innovaro.com.br/api/publica/v1/tabelas/listarProdutos`
 2. Para cada produto retornado:
-   - Verifica se já existe no banco (por código)
+   - Verifica se já existe no banco (pela `chave`, identificador estável da Innovaro — o `codigo` pode mudar de formatação sem trocar de produto)
    - Se não existe, cria um novo registro
-   - Se existe, atualiza os dados
-3. Exibe estatísticas ao final:
+   - Se existe, atualiza os dados (incluindo o `codigo`, caso tenha mudado)
+3. Ao final, desativa (`crm=False`) qualquer produto que estava com `crm=True` no banco mas não veio mais na resposta da API (descontinuado na Innovaro)
+4. Exibe estatísticas ao final:
    - Total de produtos na API
    - Produtos criados
    - Produtos atualizados
+   - Produtos desativados
    - Erros encontrados
 
 ## 📊 Campos Sincronizados
@@ -102,7 +104,8 @@ A função `sync_produtos_innovaro()` retorna um dicionário com estatísticas:
     "total_api": 150,      # Total de produtos na API
     "criados": 10,         # Produtos criados
     "atualizados": 140,    # Produtos atualizados
-    "erros": 0             # Erros encontrados (-1 se erro fatal)
+    "desativados": 3,      # Produtos com crm=True que sumiram da API (marcados crm=False)
+    "erros": 0              # Erros encontrados (-1 se erro fatal)
 }
 ```
 

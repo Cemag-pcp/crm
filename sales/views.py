@@ -212,6 +212,13 @@ def _normalize_discount_percent(value):
         return discount / 100
     return discount
 
+
+def _safe_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
 @require_GET
 def vendors(request):
     source = request.GET.get("source", "db")
@@ -1745,9 +1752,9 @@ def ploomes_create_quote(request):
         return JsonResponse({"detail": "Payload inválido."}, status=400)
 
     deal_id = payload.get("DealId") or payload.get("deal_id")
-    forma_pagamento = payload.get("PaymentId")
+    forma_pagamento = _safe_int(payload.get("PaymentId"))
     forma_pagamento_name = payload.get("paymentName")
-    forma_pagamento_id_tipo2 = payload.get("PaymentIdTipo2")
+    forma_pagamento_id_tipo2 = _safe_int(payload.get("PaymentIdTipo2"))
     observacao = payload.get("observacao") or payload.get("notes") or ""
     owner_id = payload.get("OwnerId") or payload.get("owner_id") or request.session.get("owner_id")
     is_consult_mode = bool(payload.get("is_consult_mode"))
@@ -1772,6 +1779,13 @@ def ploomes_create_quote(request):
     products = []
 
     for idx, product in enumerate(products_payload):
+        product_id = _safe_int(product.get("product_id") or product.get("ProductId"))
+        if not product_id:
+            code = product.get("code") or product.get("product_code") or "desconhecido"
+            return JsonResponse(
+                {"detail": f"Produto não encontrado no catálogo do Ploomes: {code}"},
+                status=400,
+            )
         qty = max(1, int(product.get("quantity", 1) or 1))
         line_total = float(product.get("total", 0) or 0)
         unit_price = float(product.get("unit_price", 0) or 0) or (line_total / qty if qty else 0)
@@ -1795,7 +1809,7 @@ def ploomes_create_quote(request):
                 "Quantity": qty,
                 "UnitPrice": unit_price,
                 "Total": line_total,
-                "ProductId": product.get("product_id") or product.get("ProductId"),
+                "ProductId": product_id,
                 "Ordination": idx,
                 "Discount": discount,
                 "OtherProperties": [
@@ -2205,9 +2219,9 @@ def ploomes_quote_review(request, quote_id: int):
     # Caso contrário, aceitamos um payload simplificado e montamos o JSON final.
     deal_id = payload.get("DealId") or payload.get("deal_id")
     pessoa_id = payload.get("PersonId") or payload.get("person_id")
-    forma_pagamento = payload.get("PaymentId")
+    forma_pagamento = _safe_int(payload.get("PaymentId"))
     forma_pagamento_name = payload.get("paymentName")
-    forma_pagamento_id_tipo2 = payload.get("PaymentIdTipo2")
+    forma_pagamento_id_tipo2 = _safe_int(payload.get("PaymentIdTipo2"))
     observacao = payload.get("observacao") or payload.get("notes") or ""
     owner_id = payload.get("OwnerId") or payload.get("owner_id") or request.session.get("owner_id")
     uf = (payload.get("uf") or "").strip().upper()
@@ -2239,6 +2253,13 @@ def ploomes_quote_review(request, quote_id: int):
             return "045;"
 
     for idx, product in enumerate(products_payload):
+        product_id = _safe_int(product.get("product_id") or product.get("ProductId"))
+        if not product_id:
+            code = product.get("code") or product.get("product_code") or "desconhecido"
+            return JsonResponse(
+                {"detail": f"Produto não encontrado no catálogo do Ploomes: {code}"},
+                status=400,
+            )
         qty = max(1, int(product.get("quantity", 1) or 1))
         line_total = float(product.get("total", 0) or 0)
         unit_price = float(product.get("unit_price", 0) or 0) or (line_total / qty if qty else 0)
@@ -2269,7 +2290,7 @@ def ploomes_quote_review(request, quote_id: int):
                 "Quantity": qty,
                 "UnitPrice": unit_price,
                 "Total": line_total,
-                "ProductId": product.get("product_id") or product.get("ProductId"),
+                "ProductId": product_id,
                 "Ordination": idx,
                 "Discount": discount,
                 "OtherProperties": [
