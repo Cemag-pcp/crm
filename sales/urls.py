@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import survey_views, views
 
 urlpatterns = [
     # Core
@@ -51,6 +51,8 @@ urlpatterns = [
     path("api/ploomes/users-debug/", views.ploomes_users_debug, name="ploomes-users-debug"),
     path("api/ploomes/contact-price-list/", views.ploomes_contact_price_list, name="ploomes-contact-price-list"),
     path("manage-users/", views.ploomes_manage_users, name="manage-users"),
+    path("pesquisa-satisfacao/", survey_views.survey_responses, name="survey-responses"),
+    path("pesquisa-satisfacao/csv/", survey_views.survey_responses_csv, name="survey-responses-csv"),
     path("api/ploomes/create-user-access/", views.ploomes_create_user_access, name="create-user-access"),
     path("api/ploomes/update-user-access/", views.ploomes_update_user_access, name="update-user-access"),
     path("api/family-photo/", views.family_photo, name="family-photo"),

@@ -121,7 +121,20 @@ DATABASES = {
         'OPTIONS': {
             'options': '-c search_path='+env('SCHEMA_DB_NAME'),
         },
-    }
+    },
+    # Banco do App-representantes: tabelas `respostas` e `perguntas` da pesquisa
+    # de satisfação (/pesquisa1/<deal_id>/<versao>). Usado só para leitura, via SQL.
+    'pesquisa': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': env('DB_NAME2', default=env('DB_NAME')),
+        'USER': env('DB_USER2', default=env('DB_USER')),
+        'PASSWORD': env('DB_PASSWORD2', default=env('DB_PASSWORD')),
+        'HOST': env('DB_HOST2'),
+        'PORT': env('DB_PORT2', default=env('DB_PORT')),
+        'OPTIONS': {
+            'options': '-c search_path='+env('SCHEMA_DB_NAME2', default='public'),
+        },
+    },
 }
 
 # if DATABASES['default']['ENGINE'].endswith('sqlite3'):

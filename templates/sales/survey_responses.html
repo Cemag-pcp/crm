@@ -1,0 +1,118 @@
+{% extends "sales/base.html" %}
+
+{% block title %}Pesquisa de Satisfação - CEMAG{% endblock %}
+{% block nav_survey_class %}active{% endblock %}
+{% block main_class %}container-fluid py-4 px-lg-4{% endblock %}
+{% block extra_head %}
+<style>
+    .survey-table { font-size: 0.85rem; }
+    .survey-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        vertical-align: bottom;
+        background: #f1f3f5;
+    }
+    .survey-table th.pergunta { min-width: 170px; max-width: 240px; white-space: normal; font-weight: 600; }
+    .survey-table td.resposta { min-width: 140px; max-width: 260px; }
+    .survey-table td.nowrap, .survey-table th.nowrap { white-space: nowrap; }
+    .survey-scroll { max-height: 70vh; overflow: auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+{% if forbidden %}
+<div class="alert alert-warning">Somente administradores podem acessar as respostas da pesquisa de satisfação.</div>
+{% else %}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Pesquisa de Satisfação</h1>
+        <small class="text-muted">Clientes que já responderam à pesquisa enviada pelo link <code>/pesquisa1/&lt;deal id&gt;/&lt;versão&gt;</code>.</small>
+    </div>
+    <a class="btn btn-success" href="{% url 'survey-responses-csv' %}{% if query_string %}?{{ query_string }}{% endif %}">
+        Exportar CSV
+    </a>
+</div>
+
+{% if erro %}
+<div class="alert alert-danger"><strong>Erro ao carregar as respostas:</strong> {{ erro }}</div>
+{% endif %}
+
+<form method="get" action="{% url 'survey-responses' %}" class="card shadow-sm mb-3">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+            <label for="q" class="form-label small mb-1">Buscar</label>
+            <input type="search" class="form-control form-control-sm" id="q" name="q" value="{{ filtros.q }}"
+                   placeholder="Deal ID, cliente, negócio ou responsável">
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="versao" class="form-label small mb-1">Versão</label>
+            <select id="versao" name="versao" class="form-select form-select-sm">
+                <option value="">Todas</option>
+                {% for v in versoes %}
+                <option value="{{ v }}" {% if v == filtros.versao %}selected{% endif %}>{{ v }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="de" class="form-label small mb-1">Respondido de</label>
+            <input type="date" class="form-control form-control-sm" id="de" name="de" value="{{ filtros.de|date:'Y-m-d' }}">
+        </div>
+        <div class="col-6 col-md-2">
+            <label for="ate" class="form-label small mb-1">até</label>
+            <input type="date" class="form-control form-control-sm" id="ate" name="ate" value="{{ filtros.ate|date:'Y-m-d' }}">
+        </div>
+        <div class="col-6 col-md-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary btn-sm flex-fill">Filtrar</button>
+            <a href="{% url 'survey-responses' %}" class="btn btn-outline-secondary btn-sm">Limpar</a>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="card-header bg-primary text-white d-flex justify-content-between">
+        <span>Responderam: <strong>{{ registros|length }}</strong></span>
+    </div>
+    <div class="card-body p-0">
+        {% if registros %}
+        <div class="survey-scroll">
+            <table class="table table-sm table-hover table-bordered align-middle mb-0 survey-table">
+                <thead>
+                    <tr>
+                        <th class="nowrap">Deal ID</th>
+                        <th class="nowrap">Data da resposta</th>
+                        <th>Cliente</th>
+                        <th>Negócio</th>
+                        <th class="nowrap">Responsável</th>
+                        <th class="nowrap">Versão</th>
+                        {% for c in colunas %}
+                        <th class="pergunta" title="{{ c.texto }}">{{ c.texto }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for r in registros %}
+                    <tr>
+                        <td class="nowrap"><strong>{{ r.deal_id }}</strong></td>
+                        <td class="nowrap">{{ r.data|date:"d/m/Y H:i"|default:"—" }}</td>
+                        <td>{% if r.cliente %}{{ r.cliente }}{% else %}<span class="text-muted" title="Este número não corresponde a um negócio no Ploomes">não encontrado no Ploomes</span>{% endif %}</td>
+                        <td>{{ r.titulo|default:"—" }}</td>
+                        <td class="nowrap">{{ r.responsavel|default:"—" }}</td>
+                        <td class="nowrap"><span class="badge bg-secondary">{{ r.versao }}</span></td>
+                        {% for valor in r.valores %}
+                        <td class="resposta">{{ valor|default:"" }}</td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% elif not erro %}
+        <div class="p-4 text-muted">Nenhuma resposta encontrada com esses filtros.</div>
+        {% endif %}
+    </div>
+</div>
+
+{% endif %}
+{% endblock %}
