@@ -1,14 +1,15 @@
 """Tela de respostas da pesquisa de satisfação.
 
-A pesquisa é enviada ao cliente como https://vendascemag.onrender.com/pesquisa1/<deal_id>/<versao>
+A pesquisa é enviada ao cliente como https://vendascemag.onrender.com/pesquisa1/<numero>/<versao>
 (app App-representantes). Cada opção marcada vira uma linha na tabela `respostas` do banco
 configurado em DATABASES["pesquisa"]:
 
-    respostas(id, contact_id = deal id do Ploomes, pergunta_id, resposta, submitted_at, versao)
+    respostas(id, contact_id = número do link, pergunta_id, resposta, submitted_at, versao)
     perguntas(id, texto, tipo, opcoes, versao)
 
-Aqui as linhas são agrupadas em uma linha por deal + versão, e o deal é enriquecido com
-cliente / título / responsável vindos do Ploomes.
+O número do link é o Id do negócio no Ploomes ou, no link "automacao", o número que fica no
+fim do título do negócio (ver _buscar_deals_ploomes). As linhas são agrupadas em uma linha por
+número + versão, e enriquecidas com negócio / cliente / responsável vindos do Ploomes.
 """
 
 import csv
@@ -41,47 +42,87 @@ def _normalizar(texto):
     return " ".join(texto.lower().split())
 
 
-def _buscar_deals_ploomes(deal_ids):
-    """Retorna {deal_id: {cliente, titulo, responsavel}} buscando no Ploomes em lotes (com cache)."""
+def _consultar_deals(filtro):
+    """Consulta /Deals com o filtro OData dado; retorna a lista ou None se a chamada falhar."""
+    params = {
+        "$filter": filtro,
+        "$select": "Id,Title,CreateDate",
+        "$expand": "Contact($select=Name),Owner($select=Name)",
+        "$orderby": "CreateDate desc",
+    }
+    try:
+        resp = requests.get(PLOOMES_DEALS_URL, headers=_ploomes_headers(), params=params, timeout=30)
+        resp.raise_for_status()
+        return resp.json().get("value", [])
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("Pesquisa: falha ao buscar deals no Ploomes: %s", exc)
+        return None
+
+
+def _info_deal(deal):
+    return {
+        "deal_ploomes": deal.get("Id"),
+        "cliente": (deal.get("Contact") or {}).get("Name") or "",
+        "titulo": deal.get("Title") or "",
+        "responsavel": (deal.get("Owner") or {}).get("Name") or "",
+    }
+
+
+def _buscar_deals_ploomes(numeros):
+    """Retorna {numero_do_link: {deal_ploomes, cliente, titulo, responsavel}} (com cache).
+
+    O número do link da pesquisa pode ser:
+      1. o Id do negócio no Ploomes (ex.: /pesquisa1/17422495/...), ou
+      2. o número que fica no fim do título do negócio, como no link "automacao"
+         (ex.: título "Dafonte-FortalezaCE - 99951189" -> /pesquisa1/99951189/automacao).
+    Primeiro tenta pelo Id; o que não for encontrado é procurado pelo fim do título.
+    Se mais de um negócio tiver o mesmo número no título, usa o mais recente.
+    """
     agora = time.time()
     resultado = {}
     faltando = []
-    for deal_id in deal_ids:
-        cache = _deal_cache.get(deal_id)
+    for numero in numeros:
+        cache = _deal_cache.get(numero)
         if cache and cache[0] > agora:
-            resultado[deal_id] = cache[1]
+            if cache[1]:
+                resultado[numero] = cache[1]
         else:
-            faltando.append(deal_id)
+            faltando.append(numero)
 
+    consultados = set()
+
+    # 1) Pelo Id do negócio.
     for i in range(0, len(faltando), 40):
         lote = faltando[i:i + 40]
-        params = {
-            "$filter": " or ".join(f"Id eq {int(d)}" for d in lote),
-            "$select": "Id,Title",
-            "$expand": "Contact($select=Name),Owner($select=Name)",
-        }
-        try:
-            resp = requests.get(PLOOMES_DEALS_URL, headers=_ploomes_headers(), params=params, timeout=20)
-            resp.raise_for_status()
-            deals = resp.json().get("value", [])
-        except (requests.RequestException, ValueError) as exc:
-            logger.warning("Pesquisa: falha ao buscar deals no Ploomes: %s", exc)
+        deals = _consultar_deals(" or ".join(f"Id eq {int(n)}" for n in lote))
+        if deals is None:
             continue
-
+        consultados.update(lote)
         for deal in deals:
-            info = {
-                "cliente": (deal.get("Contact") or {}).get("Name") or "",
-                "titulo": deal.get("Title") or "",
-                "responsavel": (deal.get("Owner") or {}).get("Name") or "",
-            }
-            _deal_cache[deal["Id"]] = (agora + _DEAL_CACHE_TTL, info)
-            resultado[deal["Id"]] = info
+            resultado[deal["Id"]] = _info_deal(deal)
 
-        # Ids que não existem no Ploomes também vão para o cache, para não
-        # serem consultados de novo a cada carregamento da tela.
-        for deal_id in lote:
-            if deal_id not in resultado:
-                _deal_cache[deal_id] = (agora + _DEAL_CACHE_TTL, {})
+    # 2) Pelo número no fim do título. Só para números longos: um número curto
+    #    (ex.: 23) bateria com o fim do título de muitos negócios sem relação.
+    pelo_titulo = [n for n in faltando if n not in resultado and len(str(n)) >= 6]
+    for i in range(0, len(pelo_titulo), 15):
+        lote = pelo_titulo[i:i + 15]
+        deals = _consultar_deals(" or ".join(f"endswith(Title,' {int(n)}')" for n in lote))
+        if deals is None:
+            consultados.difference_update(lote)
+            continue
+        for deal in deals:  # já vem do mais recente para o mais antigo
+            titulo = (deal.get("Title") or "").rstrip()
+            for n in lote:
+                if n not in resultado and titulo.endswith(f" {n}"):
+                    resultado[n] = _info_deal(deal)
+
+    # Guarda no cache também os não encontrados, para não consultar de novo a
+    # cada carregamento. Falhas de chamada não entram, para tentar de novo depois.
+    for numero in faltando:
+        if numero in resultado:
+            _deal_cache[numero] = (agora + _DEAL_CACHE_TTL, resultado[numero])
+        elif numero in consultados:
+            _deal_cache[numero] = (agora + _DEAL_CACHE_TTL, {})
 
     return resultado
 
@@ -168,6 +209,7 @@ def carregar_respostas(filtros):
     for item in agrupado.values():
         info = deals.get(item["deal_id"], {})
         item.update({
+            "deal_ploomes": info.get("deal_ploomes"),
             "cliente": info.get("cliente", ""),
             "titulo": info.get("titulo", ""),
             "responsavel": info.get("responsavel", ""),
@@ -179,7 +221,9 @@ def carregar_respostas(filtros):
     if termo:
         registros = [
             r for r in registros
-            if termo in _normalizar(f'{r["deal_id"]} {r["cliente"]} {r["titulo"]} {r["responsavel"]}')
+            if termo in _normalizar(
+                f'{r["deal_id"]} {r["deal_ploomes"] or ""} {r["cliente"]} {r["titulo"]} {r["responsavel"]}'
+            )
         ]
 
     registros.sort(key=lambda r: (r["data"] or datetime.min, r["deal_id"]), reverse=True)
@@ -225,13 +269,14 @@ def survey_responses_csv(request):
 
     writer = csv.writer(response, delimiter=";")
     writer.writerow(
-        ["Deal ID", "Cliente", "Negócio", "Responsável", "Versão", "Data da resposta"]
+        ["Nº do link", "Id negócio Ploomes", "Cliente", "Negócio", "Responsável", "Versão", "Data da resposta"]
         + [c["texto"] for c in colunas]
     )
     for r in registros:
         writer.writerow(
             [
                 r["deal_id"],
+                r["deal_ploomes"] or "",
                 r["cliente"],
                 r["titulo"],
                 r["responsavel"],

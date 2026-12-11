@@ -28,7 +28,7 @@
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
         <h1 class="h3 mb-0">Pesquisa de Satisfação</h1>
-        <small class="text-muted">Clientes que já responderam à pesquisa enviada pelo link <code>/pesquisa1/&lt;deal id&gt;/&lt;versão&gt;</code>.</small>
+        <small class="text-muted">Clientes que já responderam à pesquisa enviada pelo link <code>/pesquisa1/&lt;número&gt;/&lt;versão&gt;</code>.</small>
     </div>
     <a class="btn btn-success" href="{% url 'survey-responses-csv' %}{% if query_string %}?{{ query_string }}{% endif %}">
         Exportar CSV
@@ -44,7 +44,7 @@
         <div class="col-12 col-md-4">
             <label for="q" class="form-label small mb-1">Buscar</label>
             <input type="search" class="form-control form-control-sm" id="q" name="q" value="{{ filtros.q }}"
-                   placeholder="Deal ID, cliente, negócio ou responsável">
+                   placeholder="Nº do link, cliente, negócio ou responsável">
         </div>
         <div class="col-6 col-md-2">
             <label for="versao" class="form-label small mb-1">Versão</label>
@@ -80,7 +80,7 @@
             <table class="table table-sm table-hover table-bordered align-middle mb-0 survey-table">
                 <thead>
                     <tr>
-                        <th class="nowrap">Deal ID</th>
+                        <th class="nowrap" title="Número que vai no link /pesquisa1/&lt;número&gt;/&lt;versão&gt;">Nº do link</th>
                         <th class="nowrap">Data da resposta</th>
                         <th>Cliente</th>
                         <th>Negócio</th>
@@ -94,7 +94,12 @@
                 <tbody>
                     {% for r in registros %}
                     <tr>
-                        <td class="nowrap"><strong>{{ r.deal_id }}</strong></td>
+                        <td class="nowrap">
+                            <strong>{{ r.deal_id }}</strong>
+                            {% if r.deal_ploomes and r.deal_ploomes != r.deal_id %}
+                            <div class="small text-muted">Negócio {{ r.deal_ploomes }}</div>
+                            {% endif %}
+                        </td>
                         <td class="nowrap">{{ r.data|date:"d/m/Y H:i"|default:"—" }}</td>
                         <td>{% if r.cliente %}{{ r.cliente }}{% else %}<span class="text-muted" title="Este número não corresponde a um negócio no Ploomes">não encontrado no Ploomes</span>{% endif %}</td>
                         <td>{{ r.titulo|default:"—" }}</td>
